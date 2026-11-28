@@ -118,6 +118,17 @@ jobs:
             grep -Fq 'th dport ([0-9]+) .*dnat ip to' "$f"
           fi
 
+      # The gdy666 feed's luci-app-lucky depends on the `lucky` package, but
+      # that feed pins the binary at 3.5.0 while the device runs 3.8.1. Ship
+      # only the LuCI page and drop the dependency; the binary is preserved by
+      # sysupgrade.conf.
+      - name: Drop lucky dependency from luci-app-lucky
+        run: |
+          f=feeds/lucky/luci-app-lucky/Makefile
+          [ -f "$f" ] || { echo "luci-app-lucky Makefile missing at $f" >&2; exit 1; }
+          sed -i 's/^LUCI_DEPENDS:=+lucky /LUCI_DEPENDS:=/' "$f"
+          ! grep -q '^LUCI_DEPENDS:=+lucky ' "$f"
+
       - name: Load repository signing key
         env:
           PONWRT_APK_PRIVATE_KEY: ${{ secrets.PONWRT_APK_PRIVATE_KEY }}
