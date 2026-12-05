@@ -25,11 +25,11 @@ if uci -q get network.@device[0].name | grep -qw 'br-lan'; then
     uci -q commit network
 fi
 
-# CAKE 限速（关闭 offload 后才有意义）
-if [ -x /etc/init.d/shaper ]; then
-    /etc/init.d/shaper enable 2>/dev/null
-    /etc/init.d/shaper start 2>/dev/null
+# SQM（CAKE）限速；flow offload 必须保持关闭
+if [ -x /etc/init.d/sqm ]; then
+    /etc/init.d/sqm enable 2>/dev/null
 fi
+[ -x /etc/init.d/shaper ] && /etc/init.d/shaper disable 2>/dev/null
 
 # 自定义看门狗：sysupgrade 只保留脚本，服务需要重新 enable/start
 if [ -x /etc/init.d/dsh-watchdog ]; then
