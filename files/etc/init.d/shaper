@@ -1,0 +1,47 @@
+#!/bin/sh /etc/rc.common
+# Rate limiting for AN7581 (measured 2026-12-06: down 356 Mbit, up 50 Mbit)
+# CAKE on each LAN port (down) and pon0 (up); falls back to htb+fq_codel.
+START=99
+STOP=10
+
+RATE_DOWN=340Mbit
+RATE_UP=48Mbit
+CAKE_OPTS="diffserv4 dual-srchost nat"
+
+apply_cake() {
+	tc qdisc replace dev "$1" root cake bandwidth "$2" $CAKE_OPTS 2>/dev/null
+}
+
+apply_htb() {
+	tc qdisc replace dev "$1" root handle 1: htb default 1 2>/dev/null
+	tc class add dev "$1" parent 1: classid 1:1 htb rate "$2" 2>/dev/null
+	tc qdisc add dev "$1" parent 1:1 fq_codel limit 1024 2>/dev/null
+}
+
+use_cake() {
+	modprobe sch_cake 2>/dev/null
+	tc qdisc add dev lo root handle 9: cake 2>/dev/null
+	local rc=$?
+	tc qdisc del dev lo root 2>/dev/null
+	return $rc
+}
+
+start() {
+	local d
+	local cake=1
+	use_cake || cake=0
+	for d in lan1 lan2 lan3 lan4; do
+		[ -e "/sys/class/net/$d" ] || continue
+		if [ $cake = 1 ]; then apply_cake "$d" $RATE_DOWN; else apply_htb "$d" $RATE_DOWN; fi
+	done
+	if [ -e /sys/class/net/pon0 ]; then
+		if [ $cake = 1 ]; then apply_cake pon0 $RATE_UP; else apply_htb pon0 $RATE_UP; fi
+	fi
+}
+
+stop() {
+	local d
+	for d in lan1 lan2 lan3 lan4 pon0; do
+		tc qdisc del dev "$d" root 2>/dev/null
+	done
+}

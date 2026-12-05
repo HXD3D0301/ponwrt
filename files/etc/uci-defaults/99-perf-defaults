@@ -2,8 +2,8 @@
 # Generic AN7581 performance defaults (portable across boards)
 
 uci -q batch <<'UCIEOF'
-set firewall.@defaults[0].flow_offloading='1'
-set firewall.@defaults[0].flow_offloading_hw='1'
+set firewall.@defaults[0].flow_offloading='0'
+set firewall.@defaults[0].flow_offloading_hw='0'
 set firewall.@defaults[0].fullcone='1'
 set network.wan.sourcefilter='0'
 set network.globals.packet_steering='1'
@@ -23,6 +23,12 @@ fi
 if uci -q get network.@device[0].name | grep -qw 'br-lan'; then
     uci -q set network.@device[0].igmp_snooping='1'
     uci -q commit network
+fi
+
+# CAKE 限速（关闭 offload 后才有意义）
+if [ -x /etc/init.d/shaper ]; then
+    /etc/init.d/shaper enable 2>/dev/null
+    /etc/init.d/shaper start 2>/dev/null
 fi
 
 # 自定义看门狗：sysupgrade 只保留脚本，服务需要重新 enable/start
